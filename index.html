@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مشاهده نمره آزمون - Erika Khosravi</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Vazirmatn Font from Google Fonts -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+    
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        .bg-app { background-color: #ffffff; }
+        .text-app { color: #000000; }
+        .border-app { border-color: #000000; }
+        .bg-input { background-color: #fafafa; }
+        .btn-primary { 
+            background-color: #000000; 
+            color: #ffffff; 
+        }
+        .btn-primary:hover { background-color: #333333; }
+        .en-text { 
+            font-family: "Times New Roman", serif; 
+            font-weight: bold; 
+        }
+        body { font-family: 'Vazirmatn', sans-serif; }
+        
+        .score-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 20px;
+            padding: 50px 30px;
+            text-align: center;
+            margin: 20px 0;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #000000;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-left: 8px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .success-check {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body class="bg-app text-app min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold mb-2">مشاهده نمره آزمون</h1>
+            <p class="en-text text-xl mb-4">Erika Khosravi</p>
+            <div class="flex justify-center mb-6">
+                <div class="w-6 h-1 bg-black rounded-full"></div>
+            </div>
+            <p class="text-gray-600 text-sm">شماره تلفن خود را وارد کنید</p>
+        </div>
+
+        <!-- Phone Input Form -->
+        <div id="phone-form" class="bg-white border-app border rounded-2xl shadow-md p-8">
+            <form id="lookup-form" class="space-y-6">
+                <div>
+                    <label for="phone" class="block text-right mb-2 font-medium">شماره تلفن همراه</label>
+                    <input 
+                        type="tel" 
+                        id="phone" 
+                        name="phone" 
+                        class="w-full p-3 border-app border rounded-lg bg-input focus:ring-2 focus:ring-black focus:border-black" 
+                        placeholder="09123456789"
+                        pattern="09[0-9]{9}"
+                        required
+                    >
+                    <p class="text-xs text-gray-500 mt-1">همان شماره‌ای که با آن ثبت‌نام کرده‌اید</p>
+                </div>
+                
+                <button 
+                    type="submit" 
+                    id="submit-btn"
+                    class="btn-primary w-full py-3 rounded-lg font-bold shadow-md transition-all duration-200 hover:scale-105 flex items-center justify-center"
+                >
+                    <span id="submit-text">مشاهده نمره</span>
+                    <div id="submit-spinner" class="spinner hidden"></div>
+                </button>
+            </form>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="hidden text-center py-12">
+            <div class="spinner mx-auto mb-4"></div>
+            <p class="text-gray-600">در حال دریافت اطلاعات...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-message" class="hidden bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
+            <div class="text-4xl mb-4">❌</div>
+            <h3 class="text-xl font-bold text-red-800 mb-2" id="error-title">خطا</h3>
+            <p class="text-red-600" id="error-text"></p>
+            <button onclick="showPhoneForm()" class="btn-primary mt-4 px-6 py-2 rounded-lg">
+                تلاش مجدد
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="hidden">
+            <!-- Score Card -->
+            <div class="score-card">
+                <div class="success-check">✅</div>
+                <h2 class="text-2xl font-bold mb-2">نمره آزمون شما</h2>
+                <div class="text-6xl font-bold mb-2" id="final-score">0</div>
+                <div class="text-xl opacity-90" id="score-text">از 54</div>
+            </div>
+
+            <!-- User Info -->
+            <div class="bg-white border-app border rounded-2xl shadow-md p-6 mb-6">
+                <h3 class="text-lg font-bold mb-4 text-center">اطلاعات شما</h3>
+                <div class="space-y-3 text-center">
+                    <div>
+                        <span class="font-medium">نام و نام خانوادگی:</span>
+                        <span id="user-fullname" class="mr-2">-</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">شماره تلفن:</span>
+                        <span id="user-phone-result" class="mr-2">-</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">آیدی تلگرام:</span>
+                        <span id="user-telegram" class="mr-2">-</span>
+                    </div>
+                </div>
+            </div>
+
+
+        </div>
+    </div>
+
+    <script>
+        // Supabase configuration
+        const supabaseUrl = 'https://zuxnwivvhdknrsnelcio.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1eG53aXZ2aGRrbnJzbmVsY2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMwOTk4MjUsImV4cCI6MjA3ODY3NTgyNX0.WxyqhPYudUH_yP_5RyiYhcVeF2_dp30SDg96Ost4Xp4';
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        // DOM elements
+        const phoneForm = document.getElementById('phone-form');
+        const lookupForm = document.getElementById('lookup-form');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('error-message');
+        const resultsSection = document.getElementById('results-section');
+        const submitBtn = document.getElementById('submit-btn');
+        const submitText = document.getElementById('submit-text');
+        const submitSpinner = document.getElementById('submit-spinner');
+
+        // Phone number formatting
+        document.getElementById('phone').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length > 0 && value[0] === '9') {
+                value = '0' + value;
+            }
+            if (value.length > 11) {
+                value = value.substring(0, 11);
+            }
+            e.target.value = value;
+        });
+
+        // Lookup form submission
+        lookupForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const phone = document.getElementById('phone').value.trim();
+            
+            if (!phone.startsWith('09') || phone.length !== 11) {
+                showError('شماره تلفن نامعتبر', 'لطفاً یک شماره تلفن همراه معتبر وارد کنید');
+                return;
+            }
+            
+            await lookupResults(phone);
+        });
+
+        // Lookup user results
+        async function lookupResults(phone) {
+            try {
+                showLoading();
+                
+                console.log('جستجوی کاربر با شماره:', phone);
+
+                // پیدا کردن کاربر با شماره تلفن
+                const { data: user, error: userError } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('phone', phone)
+                    .single();
+
+                if (userError) {
+                    if (userError.code === 'PGRST116') {
+                        throw new Error('کاربری با این شماره تلفن یافت نشد');
+                    } else {
+                        throw userError;
+                    }
+                }
+
+                console.log('کاربر یافت شد:', user.id);
+
+                // پیدا کردن نمرات کاربر
+                const { data: examGrades, error: gradesError } = await supabase
+                    .from('exam_grades')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .single();
+
+                if (gradesError) {
+                    if (gradesError.code === 'PGRST116') {
+                        throw new Error('آزمون شما هنوز تصحیح نشده است. لطفاً بعداً مراجعه کنید.');
+                    } else {
+                        throw gradesError;
+                    }
+                }
+
+                console.log('نمرات یافت شد:', examGrades);
+
+                // نمایش نتایج
+                displayResults(user, examGrades);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('خطا در دریافت اطلاعات', error.message);
+            }
+        }
+
+        // Display results
+        function displayResults(user, examGrades) {
+            // Update user info
+            document.getElementById('user-fullname').textContent = user.full_name;
+            document.getElementById('user-phone-result').textContent = user.phone;
+            document.getElementById('user-telegram').textContent = user.telegram;
+            
+            // Update score
+            const score = examGrades.score || 0;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('score-text').textContent = `از ${examGrades.max_score || 54}`;
+            
+            // Show results section
+            showResults();
+        }
+
+        // UI state management functions
+        function showLoading() {
+            phoneForm.classList.add('hidden');
+            loading.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitText.textContent = 'در حال جستجو...';
+            submitSpinner.classList.remove('hidden');
+        }
+
+        function showError(title, message) {
+            loading.classList.add('hidden');
+            phoneForm.classList.add('hidden');
+            errorMessage.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+            document.getElementById('error-title').textContent = title;
+            document.getElementById('error-text').textContent = message;
+            
+            // Reset button state
+            submitBtn.disabled = false;
+            submitText.textContent = 'مشاهده نمره';
+            submitSpinner.classList.add('hidden');
+        }
+
+        function showResults() {
+            loading.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            phoneForm.classList.add('hidden');
+            resultsSection.classList.remove('hidden');
+            
+            // Reset button state
+            submitBtn.disabled = false;
+            submitText.textContent = 'مشاهده نمره';
+            submitSpinner.classList.add('hidden');
+        }
+
+        function showPhoneForm() {
+            resultsSection.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            loading.classList.add('hidden');
+            phoneForm.classList.remove('hidden');
+            
+            // Clear form
+            document.getElementById('phone').value = '';
+        }
+
+        // Make function global for onclick events
+        window.showPhoneForm = showPhoneForm;
+    </script>
+</body>
+</html>
